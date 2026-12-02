@@ -1,0 +1,6 @@
+/plugin/plugin-homekit
+/dist/
+/go.work
+/go.work.sum
+/HSP-HomeKit-Controller
+/plugin-homekit
