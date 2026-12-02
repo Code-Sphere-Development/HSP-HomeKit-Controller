@@ -1,0 +1,31 @@
+id: homekit
+name: {de: HomeKit-Geräte, en: HomeKit devices}
+version: 0.1.0
+protocol: 1
+executable: plugin-homekit   # built by `make build` (go build .)
+config_schema: schema.json
+translations: i18n
+ui:
+  pages:   # admin-only; the core serves the script only to users who may see the page
+    - id: homekit
+      title: {de: HomeKit-Geräte, en: HomeKit devices}
+      icon: "mdi:home-automation"
+      element: homekit-page
+      script: ui/homekit-page.js
+      min: admin
+    - id: add   # opened inside the "Gerät hinzufügen" dialog, not listed next to the overview
+      title: {de: HomeKit-Gerät koppeln, en: Pair a HomeKit accessory}
+      icon: "mdi:home-automation"
+      element: homekit-add-page
+      script: ui/homekit-page.js
+      min: admin
+  add_device:   # the entry in the central "Gerät hinzufügen" dialog
+    page: add
+    title: {de: HomeKit-Gerät koppeln, en: Pair a HomeKit accessory}
+    description: {de: HomeKit-Geräte im Netzwerk suchen und mit dem Setup-Code koppeln – ihre Funktionen erscheinen als Geräte, en: Find HomeKit accessories on the network and pair them with the setup code – their functions appear as devices}
+    icon: "mdi:home-automation"
+  actions:   # all admin-only: they search, pair, list and remove accessories
+    - {id: discover, min: admin}
+    - {id: pair, min: admin}
+    - {id: list, min: admin}
+    - {id: remove, min: admin}
