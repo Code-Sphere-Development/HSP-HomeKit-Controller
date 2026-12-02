@@ -47,6 +47,12 @@ type session struct {
 	online   bool   // connected and the database read (for the warn-once logic)
 	lastErr  string // code of the last failure, "" while connected
 	warned   bool   // a connection warning was logged since the last success
+	cand     *addr  // address from mDNS, used only until pair-verify confirms the identity
+}
+
+type addr struct {
+	host string
+	port int
 }
 
 func newSession(h *handler, p pairing, k *pairingKeys) *session {
@@ -119,18 +125,18 @@ func (s *session) run(ctx context.Context) {
 }
 
 // reresolve looks the accessory up by mDNS (its address may have changed).
+// The answer is only a candidate: it must be a local address and is stored
+// after pair-verify with the stored keys has confirmed the accessory.
 func (s *session) reresolve(ctx context.Context) {
 	host, port, ok := s.h.lookup(ctx, s.id)
-	if !ok {
+	if !ok || !privateHost(host) {
 		return
 	}
 	s.mu.Lock()
-	changed := s.p.Host != host || s.p.Port != port
-	s.p.Host, s.p.Port = host, port
-	s.mu.Unlock()
-	if changed {
-		s.h.persistAddress(s.id, host, port)
+	if s.p.Host != host || s.p.Port != port {
+		s.cand = &addr{host, port}
 	}
+	s.mu.Unlock()
 }
 
 // failureCode turns an error into a short code for the overview page.
@@ -179,7 +185,12 @@ func (s *session) lastErrSafe() string {
 func (s *session) serve(ctx context.Context) error {
 	s.mu.Lock()
 	host, port := s.p.Host, s.p.Port
+	cand := s.cand
+	s.cand = nil
 	s.mu.Unlock()
+	if cand != nil {
+		host, port = cand.host, cand.port
+	}
 	c, err := dialHAP(ctx, host, port)
 	if err != nil {
 		return err
@@ -193,6 +204,12 @@ func (s *session) serve(ctx context.Context) error {
 		return err
 	}
 	defer c.Close()
+	if cand != nil { // identity confirmed: keep the new address
+		s.mu.Lock()
+		s.p.Host, s.p.Port = host, port
+		s.mu.Unlock()
+		s.h.persistAddress(s.id, host, port)
+	}
 	if err := s.sync(ctx, c, true); err != nil {
 		return err
 	}

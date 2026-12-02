@@ -605,3 +605,88 @@ func TestConfig(t *testing.T) {
 		}
 	}
 }
+
+func newTestSession(t *testing.T, e *testEnv) *session {
+	t.Helper()
+	l := e.h.sessionList()
+	if len(l) != 1 {
+		t.Fatalf("%d sessions", len(l))
+	}
+	return l[0]
+}
+
+// An mDNS answer with a public address is ignored.
+func TestMDNSPublicAddressIgnored(t *testing.T) {
+	e := startEnv(t, lampDB(), true)
+	s := newTestSession(t, e)
+	waitFor(t, "connected", func() bool { return s.info()["connected"] == true })
+	e.h.browse = func(context.Context) ([]found, error) {
+		return []found{{ID: e.acc.id, Name: "x", Host: "8.8.8.8", Port: 51827}}, nil
+	}
+	e.h.browseMu.Lock()
+	e.h.browseAt = time.Time{}
+	e.h.browseMu.Unlock()
+	s.reresolve(context.Background())
+	s.mu.Lock()
+	cand := s.cand
+	s.mu.Unlock()
+	if cand != nil {
+		t.Errorf("public address became a candidate: %+v", cand)
+	}
+}
+
+// A new address is stored only after pair-verify with the stored keys: an
+// impostor on a local address (it does not know our pairing) is not kept.
+func TestAddressPersistedOnlyAfterVerify(t *testing.T) {
+	e := startEnv(t, lampDB(), true)
+	s := newTestSession(t, e)
+	waitFor(t, "connected", func() bool { return s.info()["connected"] == true })
+	origHost, origPort := e.acc.addr()
+	impostor := newFakeAccessory(t, "123-45-678", lampDB()) // no pairing with us
+	ih, ip := impostor.addr()
+	e.h.browse = func(context.Context) ([]found, error) {
+		return []found{{ID: e.acc.id, Name: "x", Host: ih, Port: ip}}, nil
+	}
+	e.h.browseMu.Lock()
+	e.h.browseAt = time.Time{}
+	e.h.browseMu.Unlock()
+	e.acc.mu.Lock()
+	e.acc.dropAll = true
+	e.acc.mu.Unlock()
+	e.acc.dropConnections()
+	waitFor(t, "candidate tried", func() bool {
+		x := s.info()
+		return x["connected"] == false
+	})
+	time.Sleep(300 * time.Millisecond)
+	list, _, _ := store{e.dir}.load()
+	if len(list) != 1 || list[0].Port != origPort || list[0].Host != origHost {
+		t.Errorf("unverified address persisted: %+v", list)
+	}
+	if impostor.pairedCount() != 0 {
+		t.Error("impostor paired")
+	}
+	// now the real accessory answers on a different port: verified, so stored
+	e.acc.mu.Lock()
+	e.acc.dropAll = false
+	e.acc.mu.Unlock()
+	e.h.browse = func(context.Context) ([]found, error) {
+		return []found{{ID: e.acc.id, Name: "x", Host: origHost, Port: origPort}}, nil
+	}
+	e.h.browseMu.Lock()
+	e.h.browseAt = time.Time{}
+	e.h.browseMu.Unlock()
+	s.mu.Lock()
+	s.p.Port = 1
+	s.mu.Unlock()
+	stale, _, _ := store{e.dir}.load()
+	stale[0].Port = 1
+	if err := (store{e.dir}).save(stale); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "reconnected", func() bool { return s.info()["connected"] == true })
+	list, _, _ = store{e.dir}.load()
+	if len(list) != 1 || list[0].Port != origPort {
+		t.Errorf("verified address not persisted: %+v", list)
+	}
+}

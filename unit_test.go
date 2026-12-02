@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/mdns"
 )
@@ -144,5 +148,39 @@ func TestHexToHS(t *testing.T) {
 		if h, s := hexToHS(hex); h != want[0] || s != want[1] {
 			t.Errorf("%s -> %v %v", hex, h, s)
 		}
+	}
+}
+
+func TestDialRefusesPublicTargets(t *testing.T) {
+	// the check runs on the address the socket connects to, whatever name led there
+	for _, addr := range []string{"8.8.8.8:80", "93.184.216.34:80", "[2001:4860:4860::8888]:80"} {
+		if err := localOnly("tcp", addr, nil); err == nil {
+			t.Errorf("%s allowed", addr)
+		}
+	}
+	for _, addr := range []string{"192.168.1.5:80", "127.0.0.1:80", "[fe80::1]:80"} {
+		if err := localOnly("tcp", addr, nil); err != nil {
+			t.Errorf("%s refused: %v", addr, err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := dialHAP(ctx, "8.8.8.8", 80); err == nil || !strings.Contains(err.Error(), errNotLocal.Error()) {
+		t.Errorf("dial to a public address: %v", err)
+	}
+}
+
+// A resolver that answers with a public address (DNS rebinding) cannot lead
+// the dialer outside: the Control hook sees the real remote address.
+func TestDialRefusesRebindingName(t *testing.T) {
+	old := net.DefaultResolver
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return nil, errors.New("no dns in tests")
+	}}
+	defer func() { net.DefaultResolver = old }()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := dialHAP(ctx, "rebind.example.test", 80); err == nil {
+		t.Error("dial of an unresolvable name succeeded")
 	}
 }

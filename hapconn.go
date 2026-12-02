@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -188,8 +189,22 @@ type hapConn struct {
 	onEvent func([]charValue)
 }
 
+// errNotLocal is returned for a connection target outside the local network.
+var errNotLocal = errors.New("target is not on the local network")
+
+// localOnly re-checks the address the socket really connects to (after name
+// resolution), so a name that resolves to a public address (DNS rebinding)
+// cannot reach beyond the home network.
+func localOnly(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil || !privateHost(host) {
+		return errNotLocal
+	}
+	return nil
+}
+
 func dialHAP(ctx context.Context, host string, port int) (*hapConn, error) {
-	d := net.Dialer{Timeout: dialTimeout}
+	d := net.Dialer{Timeout: dialTimeout, Control: localOnly}
 	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		return nil, err

@@ -1,6 +1,6 @@
 id: homekit
 name: {de: HomeKit-Geräte, en: HomeKit devices}
-version: 0.1.0
+version: 0.1.1
 protocol: 1
 executable: plugin-homekit   # built by `make build` (go build .)
 config_schema: schema.json
