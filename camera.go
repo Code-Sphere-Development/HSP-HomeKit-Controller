@@ -56,6 +56,24 @@ func (m *mapper) cameraMode(s hapService, name string) {
 		cap: pluginsdk.Capability{Type: pluginsdk.TypeSwitch, ConfirmsState: true}})
 }
 
+// homekitAllowLoopback lets tests use a loopback fake; never set in
+// production code.
+var homekitAllowLoopback bool
+
+// cameraAddrAllowed is the core's rule for the camera address of a homekit
+// source: private unicast only (RFC 1918, fc00::/7). Loopback, link-local,
+// unspecified, multicast, zones and IPv4-mapped IPv6 forms are refused (the
+// core would reject the source anyway). Loopback only behind the test hook.
+func cameraAddrAllowed(a netip.Addr) bool {
+	if a.Is4In6() || a.Zone() != "" || a.IsUnspecified() || a.IsMulticast() {
+		return false
+	}
+	if a.IsLoopback() {
+		return homekitAllowLoopback
+	}
+	return a.IsPrivate() && !a.IsLinkLocalUnicast()
+}
+
 // homekitURL builds the go2rtc source of a paired camera:
 // homekit://<ip>:<port>?client_id=..&client_private=..&device_id=..&device_public=..
 // client_private is the 64-byte Ed25519 key (seed and public key) in hex,
@@ -65,7 +83,7 @@ func (m *mapper) cameraMode(s hapService, name string) {
 // literal address of the local network.
 func homekitURL(p pairing, k *pairingKeys) (string, error) {
 	a, err := netip.ParseAddr(p.Host)
-	if err != nil || a.Zone() != "" || !privateHost(p.Host) || p.Port < 1 || p.Port > 65535 {
+	if err != nil || !cameraAddrAllowed(a) || p.Port < 1 || p.Port > 65535 {
 		return "", pluginsdk.ErrUnavailable
 	}
 	q := url.Values{

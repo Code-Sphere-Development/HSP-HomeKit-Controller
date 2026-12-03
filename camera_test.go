@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,6 +19,8 @@ const camDev = "hk-aabbcc112233-1"
 
 func startCamera(t *testing.T) *testEnv {
 	t.Helper()
+	homekitAllowLoopback = true // the fake accessory is on loopback
+	t.Cleanup(func() { homekitAllowLoopback = false })
 	e := startEnv(t, cameraDB(), true)
 	waitFor(t, "camera device", func() bool { return e.out.hasDevice(camDev) })
 	waitFor(t, "camera online", func() bool { _, ok := e.out.get(camDev + ".camera"); return ok })
@@ -197,6 +200,32 @@ func TestCameraSecretsNeverLeak(t *testing.T) {
 		if strings.Contains(everything, secret) {
 			t.Errorf("secret %q leaked", secret[:6])
 		}
+	}
+}
+
+func TestCameraAddressRule(t *testing.T) {
+	for in, want := range map[string]bool{
+		"192.168.1.5": true, "10.1.2.3": true, "172.20.0.1": true, "fd00::1": true,
+		"127.0.0.1": false, "::1": false, "169.254.169.254": false, "fe80::1": false, "::ffff:127.0.0.1": false,
+		"::ffff:192.168.1.5": false, "0.0.0.0": false, "224.0.0.1": false, "8.8.8.8": false, "fe80::1%eth0": false,
+	} {
+		a, err := netip.ParseAddr(in)
+		if err != nil {
+			t.Fatal(in, err)
+		}
+		if got := cameraAddrAllowed(a); got != want {
+			t.Errorf("%s: %v, want %v", in, got, want)
+		}
+	}
+	// Loopback only behind the test hook.
+	lo := netip.MustParseAddr("127.0.0.1")
+	if cameraAddrAllowed(lo) {
+		t.Fatal("loopback allowed without the hook")
+	}
+	homekitAllowLoopback = true
+	defer func() { homekitAllowLoopback = false }()
+	if !cameraAddrAllowed(lo) || cameraAddrAllowed(netip.MustParseAddr("::ffff:127.0.0.1")) {
+		t.Fatal("hook or 4in6 rule wrong")
 	}
 }
 
