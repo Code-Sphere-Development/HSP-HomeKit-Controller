@@ -65,6 +65,22 @@ Fehler zeigt die Seite in Klartext (falscher Code, Gerät blockiert nach zu viel
   Schlüssels. Es werden nur Ziele im Heimnetz angesprochen (manuelle Adressen: private/Loopback-/Link-Local-Adressen).
 - Alle Aktionen und Seiten sind nur für Administratoren.
 
+## Kameras (ab 0.2.0)
+
+Eine HomeKit-Kamera (Dienst „Camera RTP Stream Management“, z. B. Aqara Camera E1) erscheint als **Kamera** mit Standbild und Livebild; ihre Bewegungs- und
+Klingel-Dienste sowie der Schalter **Kamera aktiv** („Camera Operating Mode“, wie der Schalter in der Home-App) werden wie andere Dienste abgebildet.
+
+- **Standbild:** HAP-Anfrage `POST /resource` (`{"resource-type":"image", …}`) über die ohnehin bestehende verschlüsselte Sitzung.
+- **Livebild:** Das Plugin meldet dem Kern eine Stream-Quelle der Art `homekit` (`homekit://<IP>:<Port>?device_id=…&device_public=…&client_id=…&client_private=…`).
+  Der Kern lässt **go2rtc** (MIT) die Kamera mit derselben Controller-Identität ansprechen (eigene HAP-Sitzung, Kamera-Videostrom per SRTP); HAP erlaubt mehrere
+  Sitzungen einer Kopplung. Die Adresse enthält den privaten Schlüssel der Kopplung: sie geht nur an den Kern, nie in Logs, Fehler, Fähigkeiten oder zum Browser.
+  Voraussetzung ist ein Kern ab **0.8.6** (Quellart `homekit`), Host-Netzwerk und eine Kamera im selben Netz.
+- Kameras mit HomeKit Secure Video lassen das Livebild weiterhin zu (HSV betrifft nur die Aufzeichnung); eine Aufzeichnung wird hier nicht angeboten.
+- Eine Kamera erlaubt nur wenige gleichzeitige Videoströme (oft 1–2). Ist **Kamera aktiv** aus, liefert sie weder Livebild noch Standbild.
+- **Nicht gegen eine echte Kamera geprüft:** Die Tests prüfen die Abbildung, die Standbild-Anfrage/-Antwort (gegen das lokale Test-Gerät) und den Aufbau der Quell-URL
+  (Schlüsselkodierung gemäß go2rtc 1.9.15: `client_private` = 64 Byte Ed25519-Schlüssel hex, `device_public` hex). Ob go2rtc die Kamera E1 tatsächlich streamt
+  (Audio-Codec AAC-ELD ohne Ton im Browser, Auflösungen, ob die Kamera zusätzlich zum Standbild weitere Sitzungen annimmt), ist angenommen.
+
 ## Docker
 
 Die Suche nutzt mDNS (Multicast) und braucht daher **Host-Netzwerk** (`network_mode: host`), sonst findet das Plugin nichts. Mit manueller Adresse und
@@ -75,7 +91,7 @@ Port geht das Koppeln auch im Bridge-Netz, solange das Gerät erreichbar ist; di
 - **Nur IP-Geräte.** Bluetooth-LE-Geräte (HAP-BLE) und **Thread-Geräte** (HAP über Thread/CoAP, `_hap._udp`) werden weder gefunden noch angesprochen.
   Matter-Geräte gehören ins Matter-Plugin.
 - Geräte mit Hardware-Authentifizierung (Apple MFi) werden gekoppelt; der Authentifizierungs-Chip wird nicht geprüft (wie bei anderen Controllern).
-- Kameras, Lautsprecher, Fernseher, Türschlossverwaltung, Wasserventile/Sprinkler, Luftreiniger, Luftbefeuchter, Zubehör mit Kippwinkel u. ä. sind **nicht
+- Lautsprecher, Fernseher, Türschlossverwaltung, Wasserventile/Sprinkler, Luftreiniger, Luftbefeuchter, Zubehör mit Kippwinkel u. ä. sind **nicht
   als eigene Funktion** abgebildet; ihre einfachen lesbaren Werte erscheinen als Diagnose-Sensoren, Steuern geht dort nicht.
 - HomeKit-Geräte nehmen die Kopplung nur im ungekoppelten Zustand an: vor dem Koppeln hier muss das Gerät aus Apple Home entfernt oder zurückgesetzt sein.
 - Ändert ein Gerät seine Dienste im Betrieb, übernimmt das Plugin das spätestens nach 15 Minuten oder bei der nächsten Verbindung.

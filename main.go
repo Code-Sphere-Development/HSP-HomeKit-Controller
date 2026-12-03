@@ -151,10 +151,6 @@ func (h *handler) Command(ctx context.Context, extCapID, name string, args map[s
 	return pluginsdk.Errorf("unknown_capability", "unknown capability")
 }
 
-func (h *handler) Snapshot(context.Context, string) ([]byte, string, error) {
-	return nil, "", pluginsdk.Errorf("unsupported", "no snapshots")
-}
-
 // lookup finds an accessory's current address by mDNS; searches are shared.
 func (h *handler) lookup(ctx context.Context, id string) (string, int, bool) {
 	list, err := h.browseCached(ctx, false)

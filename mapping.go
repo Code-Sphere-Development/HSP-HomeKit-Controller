@@ -380,6 +380,10 @@ func (m *mapper) service(s hapService) {
 		m.sensor(s, name, "light_level", chLux, "")
 	case svcAirQuality:
 		m.airQuality(s, name)
+	case svcCameraStream:
+		m.camera(s, name)
+	case svcCameraMode:
+		m.cameraMode(s, name)
 	case svcMotion:
 		m.binaryChar(s, name, "motion", chMotion, "motion")
 	case svcOccupancy:

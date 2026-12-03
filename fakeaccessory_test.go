@@ -42,6 +42,10 @@ type fakeAccessory struct {
 	dropAll  bool     // close new connections at once
 	writeErr int      // HAP status answered to value writes (0: success)
 	noEvents bool     // refuse event subscriptions
+
+	resStatus string   // status line answered to POST /resource ("" = 200 OK)
+	resBody   []byte   // body answered to POST /resource (nil = a small JPEG)
+	resReqs   [][]byte // bodies of the POST /resource requests
 }
 
 type fakeConn struct {
@@ -451,6 +455,18 @@ func (a *fakeAccessory) encrypted(fc *fakeConn, req *fakeReq) {
 			return
 		}
 		fc.send("HTTP/1.1 204 No Content\r\n\r\n")
+	case req.method == "POST" && req.path == "/resource":
+		a.mu.Lock()
+		a.resReqs = append(a.resReqs, append([]byte(nil), req.body...))
+		status, body := a.resStatus, a.resBody
+		a.mu.Unlock()
+		if status == "" {
+			status = "200 OK"
+		}
+		if body == nil {
+			body = []byte{0xFF, 0xD8, 0xFF, 0xE0, 'J', 'F', 'I', 'F', 0xFF, 0xD9}
+		}
+		fc.send(fmt.Sprintf("HTTP/1.1 %s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n%s", status, len(body), body))
 	case req.method == "POST" && req.path == "/pairings":
 		t, _ := decodeTLV(req.body)
 		a.mu.Lock()
@@ -591,6 +607,26 @@ func houseDB() []map[string]any {
 				map[string]any{"unit": "lux", "description": "Mystery"})),
 		}},
 	}
+}
+
+// cameraDB: a camera (aid 1) with stream management, operating mode, motion
+// sensor and doorbell.
+func cameraDB() []map[string]any {
+	return []map[string]any{{"aid": 1, "services": []map[string]any{
+		finfo("Flurkamera"),
+		fsvc(10, "110",
+			fch(11, "B0", "uint8", prPwEv, 1, nil),
+			fch(12, "120", "tlv8", prEv, "AQEA", nil),
+			fch(13, "118", "tlv8", []string{"pr", "pw"}, nil, nil),
+			fch(14, "117", "tlv8", []string{"pr", "pw"}, nil, nil),
+		),
+		fsvc(20, "21A",
+			fch(21, "21B", "uint8", prPwEv, 1, nil),
+			fch(22, "223", "uint8", prPwEv, 1, nil),
+		),
+		fsvc(30, "85", fch(31, "22", "bool", prEv, false, nil)),
+		fsvc(40, "121", fch(41, "73", "uint8", prEv, nil, nil)),
+	}}}
 }
 
 func waitFor(t *testing.T, what string, cond func() bool) {

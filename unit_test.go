@@ -23,7 +23,7 @@ func TestTypeConstantsNormalised(t *testing.T) {
 		chManufacturer, chModel, chSerial, chObstruction, chPositionState, chOutletInUse,
 		svcAccessoryInfo, svcProtocolInfo, svcLightbulb, svcSwitch, svcOutlet, svcFan, svcFanV2, svcThermostat, svcTempSensor,
 		svcHumiditySens, svcLightSensor, svcAirQuality, svcMotion, svcOccupancy, svcContact, svcLeak, svcSmoke, svcCO, svcCO2,
-		svcLock, svcWindowCover, svcDoor, svcWindow, svcGarage, svcSecurity, svcBattery, svcStatelessSw, svcDoorbell} {
+		svcLock, svcWindowCover, svcDoor, svcWindow, svcGarage, svcSecurity, svcBattery, svcStatelessSw, svcDoorbell, svcCameraStream, svcCameraMode, chCameraActive} {
 		if shortUUID(c) != c {
 			t.Errorf("constant %q is not normalised (%q)", c, shortUUID(c))
 		}

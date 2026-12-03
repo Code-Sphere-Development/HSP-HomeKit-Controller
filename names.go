@@ -26,7 +26,7 @@ var textDE = map[string]string{
 	"motion": "Bewegung", "occupancy": "Anwesenheit", "contact": "Kontakt", "leak": "Wasser", "smoke": "Rauch",
 	"co": "Kohlenmonoxid", "co2": "Kohlendioxid", "lock": "Schloss", "cover": "Rollladen", "garage": "Garagentor",
 	"alarm": "Alarmanlage", "button": "Taste", "doorbell": "Klingel", "battery": "Batterie", "low_battery": "Batterie schwach",
-	"tamper": "Manipulation", "door": "Tür", "window": "Fenster",
+	"tamper": "Manipulation", "camera": "Kamera", "camera_active": "Kamera aktiv", "door": "Tür", "window": "Fenster",
 	"mode.off": "Aus", "mode.heat": "Heizen", "mode.cool": "Kühlen", "mode.auto": "Automatik",
 	"aq.excellent": "Ausgezeichnet", "aq.good": "Gut", "aq.fair": "Mittel", "aq.inferior": "Schlecht", "aq.poor": "Sehr schlecht", "aq.unknown": "Unbekannt",
 }
@@ -37,7 +37,7 @@ var textEN = map[string]string{
 	"motion": "Motion", "occupancy": "Occupancy", "contact": "Contact", "leak": "Water", "smoke": "Smoke",
 	"co": "Carbon monoxide", "co2": "Carbon dioxide", "lock": "Lock", "cover": "Cover", "garage": "Garage door",
 	"alarm": "Alarm system", "button": "Button", "doorbell": "Doorbell", "battery": "Battery", "low_battery": "Battery low",
-	"tamper": "Tamper", "door": "Door", "window": "Window",
+	"tamper": "Tamper", "camera": "Camera", "camera_active": "Camera active", "door": "Door", "window": "Window",
 	"mode.off": "Off", "mode.heat": "Heat", "mode.cool": "Cool", "mode.auto": "Auto",
 	"aq.excellent": "Excellent", "aq.good": "Good", "aq.fair": "Fair", "aq.inferior": "Inferior", "aq.poor": "Poor", "aq.unknown": "Unknown",
 }
