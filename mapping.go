@@ -85,6 +85,7 @@ const (
 	chVersion       = "37"
 	chLabelNS       = "CD"
 	chFirmware      = "52"
+	chChargingState = "8F"
 	chManufacturer  = "20"
 	chModel         = "21"
 	chSerial        = "30"
@@ -245,6 +246,7 @@ func mapAccessory(pairingID string, acc hapAccessory, locale string) (accessoryD
 		for _, c := range s.Chars {
 			m.used[c.IID] = true
 		}
+		m.firmware(s)
 	}
 	if dev.Name == "" {
 		dev.Name = dev.Model
@@ -423,6 +425,7 @@ func (m *mapper) service(s hapService) {
 		if chars, ok := pick(s, map[string]string{"level": chBatteryLevel}, "level"); ok {
 			m.add(&binding{kind: "battery", svcName: name, chars: chars, state: numState("level"),
 				cap: pluginsdk.Capability{Type: pluginsdk.TypeSensor, DisplayHint: "battery", Attributes: map[string]any{"unit": "%"}}})
+			m.batteryCharging(s)
 		}
 	case svcStatelessSw, svcDoorbell:
 		if chars, ok := pick(s, map[string]string{"event": chSwitchEvent}, "event"); ok {
@@ -449,6 +452,16 @@ func (m *mapper) service(s hapService) {
 	// Extras any service may carry.
 	if s.find(chLowBattery) != nil {
 		m.binaryChar(s, name, "low_battery", chLowBattery, "")
+		if b := m.out[len(m.out)-1]; b.kind == "low_battery" {
+			plain := b.state
+			b.state = func(b *binding, v valueSource) map[string]any {
+				out := plain(b, v)
+				if on, ok := out["on"].(bool); ok && on {
+					out["problem"] = true
+				}
+				return out
+			}
+		}
 	}
 	if s.find(chTampered) != nil {
 		m.binaryChar(s, name, "tamper", chTampered, "")
@@ -906,6 +919,45 @@ func (m *mapper) binaryChar(s hapService, name, kind, charType, hint string) {
 			return out
 		},
 		cap: pluginsdk.Capability{Type: pluginsdk.TypeBinarySensor, DisplayHint: hint}})
+}
+
+// batteryCharging adds the charging state of a battery service (HAP "Charging
+// State": 1 = charging). The characteristic stays free, so its generic
+// diagnostic value (diag.<svc>.<char>) keeps existing.
+func (m *mapper) batteryCharging(s hapService) {
+	c := s.find(chChargingState)
+	if c == nil || !c.readable() {
+		return
+	}
+	m.add(&binding{kind: "battery_charging", chars: map[string]*hapChar{"value": c},
+		state: func(b *binding, v valueSource) map[string]any {
+			if x, ok := b.num(v, "value"); ok {
+				return map[string]any{"on": x == 1}
+			}
+			return map[string]any{}
+		},
+		cap: pluginsdk.Capability{Type: pluginsdk.TypeBinarySensor, DisplayHint: "battery_charging"}})
+	delete(m.used, c.IID)
+}
+
+// firmware maps the firmware revision of the accessory information service to
+// a diagnostic sensor.
+func (m *mapper) firmware(s hapService) {
+	c := s.find(chFirmware)
+	if c == nil || !c.readable() || c.Format != "string" {
+		return
+	}
+	m.add(&binding{kind: "firmware", chars: map[string]*hapChar{"value": c},
+		state: func(b *binding, v valueSource) map[string]any {
+			if x, ok := v(b.ref("value")); ok {
+				if str, ok := x.(string); ok && strings.TrimSpace(str) != "" {
+					return map[string]any{"value": strings.TrimSpace(str)}
+				}
+			}
+			return map[string]any{}
+		},
+		cap: pluginsdk.Capability{Type: pluginsdk.TypeSensor, Diagnostic: true,
+			Attributes: map[string]any{"report_on_change": true}}})
 }
 
 // --- diagnostics ------------------------------------------------------------------

@@ -28,7 +28,8 @@ HomeKit-Controller-Plugin für HomeSphere (Plugin-ID `homekit`, Name „HomeKit-
 | Garage Door Opener | Abdeckung: offen = 100, zu = 0, in Bewegung = 50 |
 | Security System | Alarmanlage: Zuhause/Unterwegs/Nacht/Aus (Auslösung wird nicht als Modus gemeldet) |
 | Stateless Programmable Switch, Doorbell | Ereignis: Drücken, Doppeldruck, Langdruck (nur, was das Gerät meldet) |
-| Battery Service, Status Low Battery, Tampered | Batteriesensor, „Batterie schwach“, „Manipulation“ |
+| Battery Service, Status Low Battery, Tampered | Batteriesensor, „Batterie lädt“, „Batterie schwach“ (meldet dann `problem`), „Manipulation“ |
+| Accessory Information (Firmware Revision) | Diagnose-Sensor „Firmware“ |
 | alles andere Lesbare | Diagnose-Sensor (standardmäßig deaktiviert; ein Administrator kann ihn einschalten) |
 
 Namen folgen der Systemsprache (de/en). Unerreichbare Geräte werden „nicht erreichbar“ (nie „aus“); je Ausfall gibt es eine Warnung im Log, nicht je Versuch.
